@@ -1,0 +1,43 @@
+GNU General Public License v3.0 or later
+
+Copyright (c) 2024 <your name>
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+The full license text is available at:
+    https://www.gnu.org/licenses/gpl-3.0.txt
+    https://spdx.org/licenses/GPL-3.0-or-later.html
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+
+Attribution
+
+This firmware derives from the DIY-Multiprotocol-TX-Module project
+(https://github.com/pascallanger/DIY-Multiprotocol-TX-Module), which is
+licensed under GPLv3. Portions of the protocol implementation and the
+CC2500 register initialization block are ported from that project.
+
+Because the derived work is GPLv3, this project must also be GPLv3.
+The full license text is available at the URL above.
+
+Any redistribution of this firmware, in source or binary form, must:
+
+  1. Include this notice and a copy of (or link to) the GPLv3 text.
+  2. Preserve the copyright notices in all source files.
+  3. License the whole work under GPLv3 or later.
+  4. Make the Corresponding Source available to recipients.
+
+See https://www.gnu.org/licenses/gpl-faq.html for details.

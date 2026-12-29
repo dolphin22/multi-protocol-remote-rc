@@ -44,7 +44,9 @@ void updateChannels() {
   arm.update(th, rt.use_pots);
 
   proto.channels[0] = st;
-  proto.channels[1] = arm.armed() ? th : Protocol::kChMid;
+  // limit applies to both input modes
+  uint16_t out = constrain(th, percentToCh(-rt.thr_limit), percentToCh(rt.thr_limit));
+  proto.channels[1] = arm.armed() ? out : Protocol::kChMid;
   proto.channels[2] = aux;
 }
 
@@ -66,15 +68,16 @@ void setup() {
 
   SPI.begin(pins::kSck, pins::kMiso, pins::kMosi, -1);
 
-  inputs.st  = {pins::kSt,  100, 1500, 2900, false, 0, 0.0f};
-  inputs.th  = {pins::kTh,  100, 1500, 2900, false, 0, 0.0f};
-  inputs.aux = {pins::kAux, 100, 1500, 2900, false, 0, 0.0f};
+  inputs.st  = {pins::kSt,  cfg::kPotMinMv, cfg::kPotMidMv, cfg::kPotMaxMv, false, 0, 0.0f};
+  inputs.th  = {pins::kTh,  cfg::kPotMinMv, cfg::kPotMidMv, cfg::kPotMaxMv, false, 0, 0.0f};
+  inputs.aux = {pins::kAux, cfg::kPotMinMv, cfg::kPotMidMv, cfg::kPotMaxMv, false, 0, 0.0f};
 
   rt.proto  = &proto;
   rt.radio  = &radio;
   rt.inputs = &inputs;
   rt.arm    = &arm;
   rt.thr_limit = cfg::kThrLimitDefault;
+  rt.use_pots  = cfg::kPotModeDefault;
 
   uint32_t seed = (uint32_t)(ESP.getEfuseMac() >> 16);
   proto.init(seed);
@@ -109,11 +112,13 @@ void loop() {
   sweepStep(rt);
   updateChannels();
 
+  // Previous frame must have drained by now.
+  if (rt.frames_sent && radio.txBytes() != 0) rt.tx_errors++;
+
   uint8_t p[Protocol::kPacketSize];
   proto.buildPacket(p);
   radio.send(p, sizeof(p), proto.nextChannel());
   rt.frames_sent++;
-  if (radio.txBytes() != 0) rt.tx_errors++;
   radio.healthy();
 
   digitalWrite(pins::kLed, arm.armed() ? LOW : (millis() / 250) & 1);

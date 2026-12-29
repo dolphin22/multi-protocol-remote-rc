@@ -18,7 +18,7 @@ and RF diagnostics.
 - **Two input modes**
   - *Serial* — throttle and steering from a host over USB CDC
   - *Potentiometer* — analog sticks with calibration, deadband, and expo
-- **Safe arming** — 3 s neutral-throttle timer before RF output goes live
+- **Safe arming** — RF starts at boot; throttle held neutral until 3 s arming completes
 - **Throttle clamp** — configurable `limit` on serial throttle commands
 - **Automatic throttle timeout** — returns to neutral after 2 s with no command
 - **RF diagnostics** — one-frame `diag`, frequency sweep, TX-byte counter

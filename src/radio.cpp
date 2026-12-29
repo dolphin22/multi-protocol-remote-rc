@@ -111,8 +111,9 @@ bool Radio::healthy() {
   // MARCSTATE 0x00 = SLEEP, 0x11 = RX, 0x13 = TX, 0x01 = IDLE.
   // If we see SLEEP while armed, assume SPI glitch and reinit.
   uint8_t s = marcState();
-  if (s == 0x00) {
-    Serial.println("radio: MARCSTATE=SLEEP, reinit");
+  // A chip that reset on its own sits in IDLE with default registers.
+  if (s == 0x00 || readReg(kSync1) != 0xBA) {
+    Serial.println("radio: bad state, reinit");
     return init();
   }
   return true;

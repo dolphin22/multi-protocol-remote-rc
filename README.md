@@ -48,10 +48,12 @@ and RF diagnostics.
 | SPI CS   | 7  | CC2500 `CSn` (active low) |
 | TX enable (`TE`) | 10 | HIGH = TX |
 | RX enable (`RE`) | 20 | LOW = TX only |
-| Status LED | 8 | Active low, solid when ARMED |
 | Steering pot | 0 | ADC1_CH0 |
 | Throttle pot | 1 | ADC1_CH1 |
-| Aux pot      | 3 | ADC1_CH3 |
+| CH3 switch | 2 | To GND; leave open at power-up |
+| CH4 switch | 21 | To GND through 1k |
+| TX battery | 3 | Via 100k (top) / 27k (bottom), 2S max |
+| I2C SDA / SCL | 9 / 8 | Optional OLED |
 
 Full wiring notes, including CC2500 module variations and potentiometer
 diagrams, are in [docs/WIRING.md](docs/WIRING.md).
@@ -89,15 +91,15 @@ ARMED
 - `PARTNUM=80 VERSION=04` confirms the CC2500 is responding over SPI.
 - `ID=...` is derived from the ESP32 efuse MAC — stable across reflashes.
 - The firmware enters `ARMING` automatically at boot. Keep throttle neutral
-  for 3 s, then it prints `ARMED` and the LED turns solid.
+  for 3 s, then it prints `ARMED`.
 
 ---
 
 ## Usage
 
-### Serial mode (default)
+### Serial mode
 
-The transmitter starts in `DISARMED` → `ARMING`. Once `ARMED`, drive the
+The transmitter boots in pot mode: send `serial`, then `arm`. Once `ARMED`, drive the
 channels with `t` and `s`:
 
 ```bash
@@ -140,6 +142,7 @@ Type `help` in the serial monitor for the built-in list. Summary:
 | Command | Description |
 |---|---|
 | `protocol <dumbo\|radiolink>` | Switch receiver family (disarms; not saved across reboot) |
+| `trim <st\|th> <n>` | Set trim `-10..10` (saved) |
 | `arm` / `disarm` | Start / stop the arming sequence |
 | `t <n>` | Throttle `-100..100` (serial mode, armed only) |
 | `s <n>` | Steering `-100..100` |
@@ -177,8 +180,7 @@ This firmware drives a real RF transmitter. Before connecting an aircraft:
 
 - **Always attach the antenna before powering up.** Transmitting into an open
   load can damage the PA.
-- **Verify arming.** The LED is solid only when `ARMED`. If it is blinking, the
-  transmitter is not sending throttle.
+- **Verify arming.** Check for `ARMED` on the OLED or in `status`.
 - **Start with `limit 20`.** Keep throttle authority low until you trust the
   setup, then raise it deliberately.
 - **Watch the throttle timeout.** A lost host connection returns throttle to
@@ -259,23 +261,8 @@ GPL-3.0-or-later. Portions derived from
 - Protocol reverse-engineering: Pascal Langer and the MPM contributors
 - CC2500 register set: Texas Instruments datasheet
 - ESP32-C3 Arduino core: Espressif
-## OLED, encoder and buttons
+## OLED
 
-All optional; the TX works without them.
+Optional SSD1306 128x64 at I2C `0x3C` (SDA GPIO9, SCL GPIO8), powered from 3V3.
+It shows status only. Use serial for `model`, `protocol` and `trim`.
 
-| Signal | Connect to |
-|---|---|
-| I2C SDA / SCL | GPIO9 / GPIO21 |
-| SSD1306 128x64 | I2C `0x3C` |
-| PCF8574 | I2C `0x20` (A0-A2 to GND) |
-| Encoder A, B, switch | PCF8574 P0, P1, P2 to GND |
-| Bind, Back buttons | P3, P4 to GND |
-| Aux1, Aux2 switches | P5, P6 to GND |
-| TX battery (2S max) | GPIO3 via 100k (top) / 27k (bottom) |
-
-Power both I2C boards from 3V3. The aux pot on GPIO3 is gone.
-
-- Home: turn = trim, press = steering/throttle trim, Back = menu, Bind = bind screen.
-- Menu: turn = move, press = choose. Throttle is held neutral.
-- Serial: `model <1..3>`, `protocol <dumbo|radiolink>` (saved to the active slot).
-- Each slot has its own TX ID. Slot 1 keeps the original ID; bind receivers for slots 2 and 3.

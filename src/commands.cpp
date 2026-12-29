@@ -33,7 +33,9 @@ void applyModel(Runtime &rt) {
   stopOutputs(rt);
   rt.radio->setRadiolink(rt.models->current().radiolink);
   rt.proto->init(Models::idFor(rt.board_id, rt.models->active()));
-  rt.arm->start();  // throttle must be neutral again
+  // Re-arm with neutral throttle, but never undo a disarm.
+  if (rt.arm->state() != ArmState::kDisarmed) rt.arm->start();
+  rt.telem_reset = true;
 }
 
 // ---- command table ----
@@ -105,6 +107,24 @@ void cmdModel(Runtime &rt, const char *, bool has_num, long num) {
   applyModel(rt);
 }
 
+void cmdTrim(Runtime &rt, const char *arg, bool, long) {
+  const char *val = strtok(nullptr, " ");
+  const bool  st  = arg && strcmp(arg, "st") == 0;
+  const bool  th  = arg && strcmp(arg, "th") == 0;
+  char *end = nullptr;
+  const long v = val ? strtol(val, &end, 10) : 0;
+  if ((!st && !th) || !val || end == val || *end != '\0') {
+    Serial.println("trim <st|th> <-10..10>");
+    return;
+  }
+  Model &m = rt.models->current();
+  const int8_t t = int8_t(constrain(v, -long(Models::kMaxTrim), long(Models::kMaxTrim)));
+  (st ? m.trim_st : m.trim_th) = t;
+  rt.models->touch();
+  rt.models->save();
+  Serial.printf("trim %s=%d\n", arg, t);
+}
+
 void cmdArm(Runtime &rt, const char *, bool, long) {
   stopOutputs(rt);
   rt.arm->start();
@@ -174,6 +194,7 @@ void cmdHelp(Runtime &, const char *, bool, long);
 const Cmd kCmds[] = {
     {"protocol",  cmdProtocol,  "protocol <dumbo|radiolink>"},
     {"model",     cmdModel,     "model <1..3>"},
+    {"trim",      cmdTrim,      "trim <st|th> <-10..10>"},
     {"arm",       cmdArm,       "start arming sequence"},
     {"disarm",    cmdDisarm,    "disarm immediately"},
     {"x",         cmdX,         "stop outputs"},

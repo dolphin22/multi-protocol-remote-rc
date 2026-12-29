@@ -51,29 +51,37 @@ void updateChannels() {
 
   arm.update(th, rt.use_pots);
 
+  static int bad = 0;
+  if (rt.use_pots) {
+    const uint32_t mv = analogReadMilliVolts(pins::kTh);
+    bad = (mv < cfg::kPotFaultLoMv || mv > cfg::kPotFaultHiMv) ? bad + 1 : 0;
+    if (bad >= cfg::kPotFaultFrames && arm.armed()) {
+      Serial.println("throttle pot fault");
+      arm.disarm();
+    }
+  }
+
   const Model &m = models.current();
   auto trimmed = [](uint16_t v, int pct) {
     int out = int(v) + int(percentToCh(pct)) - int(Protocol::kChMid);
     return uint16_t(constrain(out, int(Protocol::kChMin), int(Protocol::kChMax)));
   };
-  const uint16_t neutral = trimmed(Protocol::kChMid, m.trim_th);
   const uint16_t lo      = percentToCh(-rt.thr_limit);
   const uint16_t hi      = percentToCh(rt.thr_limit);
   uint16_t out = trimmed(th, m.trim_th);
   out          = constrain(out, lo, hi);  // limit applies to both input modes
 
-  const bool drive = arm.armed() && !ui.holdThrottle();
+  const bool drive = arm.armed() && bad == 0;
   proto.channels[0] = trimmed(st, m.trim_st);
-  proto.channels[1] = drive ? out : neutral;
-  auto sw = [](bool on) -> uint16_t {
-    if (!ui.hasKeys()) return Protocol::kChMid;
-    return on ? Protocol::kChMax : Protocol::kChMin;
+  proto.channels[1] = drive ? out : Protocol::kChMid;  // no trim unless armed
+  auto sw = [](int pin) -> uint16_t {
+    return digitalRead(pin) == LOW ? Protocol::kChMax : Protocol::kChMin;
   };
-  proto.channels[2] = sw(ui.aux1());
-  proto.channels[3] = sw(ui.aux2());
+  proto.channels[2] = sw(pins::kAux1);
+  proto.channels[3] = sw(pins::kAux2);
 
   proto.failsafe[0] = trimmed(Protocol::kChMid, m.trim_st);
-  proto.failsafe[1] = neutral;
+  proto.failsafe[1] = Protocol::kChMid;
   proto.failsafe[2] = proto.channels[2];
   proto.failsafe[3] = proto.channels[3];
 }
@@ -98,8 +106,8 @@ void setup() {
   digitalWrite(pins::kTe, LOW);
   pinMode(pins::kRe, OUTPUT);
   digitalWrite(pins::kRe, LOW);
-  pinMode(pins::kLed, OUTPUT);
-  digitalWrite(pins::kLed, HIGH);
+  pinMode(pins::kAux1, INPUT_PULLUP);
+  pinMode(pins::kAux2, INPUT_PULLUP);
 
   Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -142,16 +150,6 @@ void setup() {
 void loop() {
   static uint32_t next = micros();
 
-  if (ui.poll(models) == UiEvent::kModelChanged) {
-    applyModel(rt);
-    telem.valid = false;
-    rx_pending  = false;
-  }
-
-  static bool held = false;
-  if (held && !ui.holdThrottle()) arm.start();
-  held = ui.holdThrottle();
-
   if (rx_at && (int32_t)(micros() - rx_at) >= 0) {
     rx_at = 0;
     radio.startRx();
@@ -169,6 +167,12 @@ void loop() {
 
   readTelemetry();
   readSerial(rt);
+  if (rt.telem_reset) {
+    rt.telem_reset = false;
+    telem.valid    = false;
+    rx_pending     = false;
+    rx_at          = 0;
+  }
   sweepStep(rt);
   updateChannels();
 
@@ -184,8 +188,6 @@ void loop() {
   rx_at = ask ? (micros() + cfg::kRxWindowUs) | 1 : 0;
   rt.frames_sent++;
   radio.healthy();
-
-  digitalWrite(pins::kLed, arm.armed() ? LOW : (millis() / 250) & 1);
 
   tx_volts += 0.05f * (analogReadMilliVolts(pins::kVbat) * cfg::kVbatRatio / 1000.0f - tx_volts);
   ui.render(models, {arm.name(), tx_volts, telemFresh() ? &telem : nullptr});

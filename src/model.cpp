@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "model.h"
 
+#include <Arduino.h>
 #include <Preferences.h>
 
 #include <cstring>
@@ -18,6 +19,11 @@ void Models::load() {
   if (!ok || s.version != kVersion || s.active >= kCount) return;
   std::memcpy(m_, s.m, sizeof(m_));
   active_ = s.active;
+  // Older firmware allowed +/-30.
+  for (auto &x : m_) {
+    x.trim_st = int8_t(constrain(int(x.trim_st), -kMaxTrim, kMaxTrim));
+    x.trim_th = int8_t(constrain(int(x.trim_th), -kMaxTrim, kMaxTrim));
+  }
 }
 
 void Models::save() {

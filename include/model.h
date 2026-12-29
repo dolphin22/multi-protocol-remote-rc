@@ -13,7 +13,7 @@ struct Model {
 class Models {
  public:
   static constexpr int kCount   = 3;
-  static constexpr int kMaxTrim = 30;
+  static constexpr int kMaxTrim = 10;
 
   void load();
   void save();  // writes only if something changed

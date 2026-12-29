@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RC transmitter test panel</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9edf0,#182026);--panel:light-dark(#fff,#222c34);--ink:light-dark(#17222b,#e6edf2);--line:light-dark(#b8c3cb,#43525e);--go:#e4a11b;--stop:#c8322b}
+body{margin:0 auto;max-width:860px;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 8px}
+header,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}header{justify-content:space-between}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;margin-top:12px}
+button,input,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 10px}
+input[type=number]{width:5em}
+#stop{background:var(--stop);color:#fff;border:0;font-weight:700;font-size:20px;width:100%;padding:14px;margin-top:12px;position:sticky;top:0;z-index:1}
+input[type=range]{width:100%;accent-color:var(--go);padding:0;height:36px}
+#tele{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+#tele b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+pre{height:220px;overflow:auto;margin:8px 0;font-size:12px;white-space:pre-wrap}
+</style></head><body>
+<header><h1>Transmitter test panel</h1><div class="row"><span id="conn">Not connected</span><button id="connect">Connect</button></div></header>
+<button id="stop">Stop and disarm (Esc)</button>
+<section><h2>Live readings</h2><div id="tele"></div></section>
+<section><h2>Drive</h2>
+<p>Lift the wheels off the ground. Choose serial input, then arm. Sliders return to zero when released.</p>
+<div class="row"><button data-c="serial">Use serial input</button><button data-c="pot">Use pots</button><button data-c="arm">Arm</button><button data-c="disarm">Disarm</button><button data-c="x">Zero outputs</button></div>
+<label>Throttle <output id="tv">0</output><input id="thr" type="range" min="-100" max="100" value="0"></label>
+<label>Steering <output id="sv">0</output><input id="st" type="range" min="-100" max="100" value="0"></label>
+<div class="row">Throttle limit <input id="limit" type="number" min="0" max="100" value="30"><button data-c="limit" data-a="limit">Set limit</button></div></section>
+<section><h2>Model</h2><div class="row">
+<select id="model"><option>1</option><option>2</option><option>3</option></select><button data-c="model" data-a="model">Select model</button>
+<select id="proto"><option>dumbo</option><option>radiolink</option></select><button data-c="protocol" data-a="proto">Set protocol</button></div>
+<div class="row" style="margin-top:8px">Steering trim <input id="trs" type="number" min="-10" max="10" value="0"><button data-c="trim st" data-a="trs">Set</button>
+Throttle trim <input id="trt" type="number" min="-10" max="10" value="0"><button data-c="trim th" data-a="trt">Set</button></div></section>
+<section><h2>Radio tests</h2><div class="row">
+<button data-c="status">Status</button><button data-c="stats">Stats</button><button data-c="diag">Run diagnostic</button><button data-c="help">Help</button></div>
+<div class="row" style="margin-top:8px">Frequency offset <input id="freq" type="number" min="-127" max="127" value="0"><button data-c="freq" data-a="freq">Set</button><button data-c="sweep">Start sweep</button><button data-c="stopsweep">Stop sweep</button></div>
+<div class="row" style="margin-top:8px">Power byte <select id="pw"><option>50</option><option>97</option><option>6E</option><option>7F</option></select><button data-c="power" data-a="pw">Set power</button></div></section>
+<section><h2>Serial log</h2><pre id="log"></pre>
+<div class="row"><input id="cmd" placeholder="Type a command" style="flex:1"><button id="send">Send</button><button id="clear">Clear log</button></div></section>
+<script>
+const $=id=>document.getElementById(id);
+let port,writer,queue=Promise.resolve(),quiet=0;
+const names={state:'Arm state',mode:'Input',proto:'Protocol',model:'Model',thr:'Throttle %',st:'Steering %',limit:'Limit %',txv:'TX volts',rxdv:'RX volts',rssi:'RSSI',ch3:'CH3 switch',ch4:'CH4 switch',trim_st:'Steering trim',trim_th:'Throttle trim',freq:'Frequency',power:'Power',frames:'Frames',errors:'TX errors'};
+const cells={};
+for(const k in names){const d=document.createElement('div');d.textContent=names[k];const b=document.createElement('b');b.textContent='–';d.append(b);cells[k]=b;$('tele').append(d)}
+function log(t){const p=$('log');p.textContent=(p.textContent+t+'\n').slice(-8000);p.scrollTop=p.scrollHeight}
+function send(c,silent){
+  if(!writer){if(!silent)log('Connect the transmitter first.');return}
+  if(!silent)log('> '+c);
+  queue=queue.then(()=>writer.write(new TextEncoder().encode(c+'\n'))).catch(e=>log('Send failed: '+e.message));
+}
+function line(l){
+  if(/^(state=|live )/.test(l)){
+    for(const [,k,v] of l.matchAll(/(\w+)=(\S+)/g)){
+      if(!cells[k])continue;
+      let s=v;
+      if(k==='rxdv')s=v<0?'–':(v/10).toFixed(1);
+      if(k==='rssi'&&v<0)s='–';
+      if(k==='ch3'||k==='ch4')s=v>1023?'On':'Off';
+      cells[k].textContent=s;
+    }
+    if(quiet>Date.now())return;
+  }
+  if(/^(t|s)=-?\d+$/.test(l))return;
+  log(l);
+}
+async function read(){
+  const dec=new TextDecoder();let buf='';
+  const r=port.readable.getReader();
+  try{for(;;){const {value,done}=await r.read();if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    const parts=buf.split(/\r?\n/);buf=parts.pop();parts.filter(Boolean).forEach(line)}}
+  catch(e){log('Connection lost: '+e.message)}
+  writer=null;$('conn').textContent='Not connected';
+  for(const k in cells)cells[k].textContent='–';
+}
+$('connect').onclick=async()=>{
+  if(!navigator.serial){log('This browser has no Web Serial. Open the file in desktop Chrome or Edge.');return}
+  if(writer)return;
+  try{port=await navigator.serial.requestPort();await port.open({baudRate:115200});
+    writer=port.writable.getWriter();$('conn').textContent='Connected';read()}
+  catch(e){log('Could not connect: '+e.message+'. Close other serial monitors and retry.')}
+};
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
+  const a=b.dataset.a;
+  send(b.dataset.c+(a?' '+$(a).value:''));
+});
+let held={thr:false,st:false};
+const canDrive=()=>cells.state.textContent==='ARMED'&&cells.mode.textContent==='serial';
+function set(id,v){
+  if(id==='thr'&&!canDrive()){
+    if(+v)log('Throttle not sent: click Use serial input, then Arm, and wait for ARMED.');
+    v=0;$('thr').value=0;$('tv').textContent=0;return;
+  }
+  $(id).value=v;$(id==='thr'?'tv':'sv').textContent=v;send((id==='thr'?'t ':'s ')+v,true)
+}
+for(const id of ['thr','st']){
+  const el=$(id);
+  el.oninput=()=>{held[id]=true;set(id,el.value)};
+  const release=()=>{if(held[id]||el.value!=='0'){held[id]=false;set(id,0)}};
+  for(const ev of ['pointerup','pointercancel','keyup','blur','change'])el.addEventListener(ev,release);
+}
+function stop(){held={thr:false,st:false};set('thr',0);set('st',0);send('x');send('disarm')}
+$('stop').onclick=stop;
+addEventListener('keydown',e=>{if(e.key==='Escape')stop()});
+addEventListener('blur',()=>{set('thr',0);set('st',0)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+const typed=()=>{const c=$('cmd').value.trim();if(c){send(c);$('cmd').value=''}};
+$('send').onclick=typed;$('cmd').onkeydown=e=>{if(e.key==='Enter')typed()};
+$('clear').onclick=()=>$('log').textContent='';
+// Keep a held throttle alive (firmware times out after 2 s).
+setInterval(()=>{if(held.thr)send('t '+$('thr').value,true)},500);
+setInterval(()=>{if(writer){quiet=Date.now()+400;send('status',true)}},1000);
+</script></body></html>

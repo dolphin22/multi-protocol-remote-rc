@@ -28,6 +28,8 @@ struct Runtime {
   int      thr_limit   = 30;     // 0..100
   uint32_t thr_time    = 0;
 
+  bool     telem_reset = false;  // model changed: drop old telemetry
+
   uint32_t frames_sent = 0;
   uint32_t tx_errors   = 0;
 };

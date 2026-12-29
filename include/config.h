@@ -30,6 +30,7 @@ constexpr uint32_t kThrHoldMs       = 2000;
 constexpr uint32_t kCalPrintMs      = 500;
 constexpr int      kThrLimitDefault = 30;   // percent, serial and pot
 constexpr bool     kPotModeDefault  = true; // boot on pots, no USB needed
+constexpr bool     kRadiolinkDefault = false; // false = DumboRC
 // Pot endpoints in mV for a pot across 3V3. C3 ADC is specified to ~2500 mV.
 // Calibrate these to your wheel and trigger.
 constexpr int      kPotMinMv        = 100;

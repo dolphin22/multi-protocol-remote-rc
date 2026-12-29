@@ -23,6 +23,10 @@ class Radio {
   bool setPower(uint8_t p);
   uint8_t power() const { return power_; }
 
+  // Select sync word: Radiolink surface (AB CD) or DumboRC (BA DC).
+  void setRadiolink(bool on);
+  bool radiolink() const { return radiolink_; }
+
   // Raw radio state / FIFO level.
   uint8_t marcState();
   uint8_t txBytes();
@@ -62,6 +66,10 @@ class Radio {
   uint8_t readReg(uint8_t a);
   void writeFifo(const uint8_t *d, size_t len);
 
+  uint8_t sync1() const { return radiolink_ ? 0xAB : 0xBA; }
+  void    writeSync();
+
+  bool     radiolink_ = false;
   int      freq_tune_ = 0;
   uint8_t  power_     = 0x50;
   uint32_t last_health_ms_ = 0;

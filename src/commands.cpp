@@ -79,6 +79,17 @@ void cmdPower(Runtime &rt, const char *arg, bool, long) {
   if (!rt.radio->setPower(pw)) Serial.println("power: 50 97 6E 7F");
 }
 
+void cmdProtocol(Runtime &rt, const char *arg, bool, long) {
+  if (!arg || (strcmp(arg, "dumbo") != 0 && strcmp(arg, "radiolink") != 0)) {
+    Serial.println("protocol <dumbo|radiolink>");
+    return;
+  }
+  stopOutputs(rt);
+  rt.arm->disarm();  // never carry throttle across a protocol switch
+  rt.radio->setRadiolink(strcmp(arg, "radiolink") == 0);
+  Serial.printf("protocol=%s, type 'arm'\n", arg);
+}
+
 void cmdArm(Runtime &rt, const char *, bool, long) {
   stopOutputs(rt);
   rt.arm->start();
@@ -129,9 +140,10 @@ void cmdLimit(Runtime &rt, const char *, bool has_num, long num) {
 
 void cmdStatus(Runtime &rt, const char *, bool, long) {
   Serial.printf(
-      "state=%s mode=%s freq=%d power=%02X limit=%d thr=%d st=%d frames=%u "
+      "state=%s proto=%s mode=%s freq=%d power=%02X limit=%d thr=%d st=%d frames=%u "
       "errors=%u\n",
-      rt.arm->name(), rt.use_pots ? "pot" : "serial", rt.radio->freq(),
+      rt.arm->name(), rt.radio->radiolink() ? "radiolink" : "dumbo",
+      rt.use_pots ? "pot" : "serial", rt.radio->freq(),
       rt.radio->power(), rt.thr_limit, rt.cmd_thr, rt.cmd_st,
       (unsigned)rt.frames_sent, (unsigned)rt.tx_errors);
 }
@@ -145,6 +157,7 @@ void cmdStats(Runtime &rt, const char *, bool, long) {
 void cmdHelp(Runtime &, const char *, bool, long);
 
 const Cmd kCmds[] = {
+    {"protocol",  cmdProtocol,  "protocol <dumbo|radiolink>"},
     {"arm",       cmdArm,       "start arming sequence"},
     {"disarm",    cmdDisarm,    "disarm immediately"},
     {"x",         cmdX,         "stop outputs"},

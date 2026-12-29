@@ -89,6 +89,7 @@ void setup() {
     Serial.println("CC2500 not found");
     delay(1000);
   }
+  radio.setRadiolink(cfg::kRadiolinkDefault);
   radio.setPower(cfg::kRfPowerDefault);
   radio.setFreq(cfg::kFreqTuneDefault);
 

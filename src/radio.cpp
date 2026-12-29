@@ -63,12 +63,22 @@ bool Radio::init() {
 
   strobe(kSidle);
   for (uint8_t i = 0; i < 39; i++) writeReg(i, kInitRegs[i]);
-  writeReg(kSync1, 0xBA);  // DumboRC sync word
-  writeReg(kSync0, 0xDC);
+  writeSync();
   writeReg(kFsctrl0, (uint8_t)(int8_t)freq_tune_);
   writeReg(kPatable, power_);
   last_health_ms_ = millis();
   return true;
+}
+
+void Radio::writeSync() {
+  writeReg(kSync1, sync1());
+  writeReg(kSync0, radiolink_ ? 0xCD : 0xDC);
+}
+
+void Radio::setRadiolink(bool on) {
+  radiolink_ = on;
+  strobe(kSidle);
+  writeSync();
 }
 
 void Radio::send(const uint8_t *p, size_t len, uint8_t channel) {
@@ -112,7 +122,7 @@ bool Radio::healthy() {
   // If we see SLEEP while armed, assume SPI glitch and reinit.
   uint8_t s = marcState();
   // A chip that reset on its own sits in IDLE with default registers.
-  if (s == 0x00 || readReg(kSync1) != 0xBA) {
+  if (s == 0x00 || readReg(kSync1) != sync1()) {
     Serial.println("radio: bad state, reinit");
     return init();
   }

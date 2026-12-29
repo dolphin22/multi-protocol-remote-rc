@@ -139,6 +139,7 @@ Type `help` in the serial monitor for the built-in list. Summary:
 
 | Command | Description |
 |---|---|
+| `protocol <dumbo\|radiolink>` | Switch receiver family (disarms; not saved across reboot) |
 | `arm` / `disarm` | Start / stop the arming sequence |
 | `t <n>` | Throttle `-100..100` (serial mode, armed only) |
 | `s <n>` | Steering `-100..100` |

@@ -1,0 +1,164 @@
+CLAUDE.md
+Project context file for Claude. Read this before making any changes.
+
+Project
+Name: Dual-Protocol Surface RC Remote (working title: multi-surface-tx)
+Type: Embedded firmware + hardware specification for a pistol-grip RC car/boat transmitter.
+Goal: Build a 10+ channel surface remote that natively supports Dumbo RC and Radiolink protocols, with a UX that makes both brands feel first-class. Baseline feature reference is the Dumbo DDF-350.
+
+Non-negotiables (MVP)
+These must exist before any "nice-to-have" work:
+
+Multi-protocol RF engine — Dumbo FHSS + Radiolink FHSS V1/V2/V2.1, selectable per model.
+
+10 channels minimum (12 preferred), pistol-grip wheel + trigger layout.
+
+2.4" colour LCD (or larger) + rotary dial/roller for parameter editing.
+
+10 model memories, each storing protocol, receiver, channel map, trims, mixes, curves, telemetry alarms.
+
+Telemetry: RSSI, receiver voltage, model battery voltage — normalised across protocols.
+
+Failsafe per channel, throttle failsafe mandatory.
+
+USB-C for firmware update + configuration.
+
+PPM in/out for trainer, simulator, head-tracking.
+
+2S–3S LiPo/Li-ion or 4×AA power, reverse-polarity protection.
+
+Per-model protocol selection UI — user picks Dumbo or Radiolink (+ FHSS version) before bind.
+
+Protocol requirements
+Dumbo
+FHSS, 2.4 GHz, 67 channels, GFSK, <20 dBm.
+
+~350 m ground range, ~40 m telemetry return.
+
+10-channel receivers (DDF-350 baseline).
+
+Gyro receivers need TX-side gyro gain/on-off/phase control.
+
+Failsafe configurable from TX.
+
+Radiolink
+FHSS 67-channel designs; V1 / V2 / V2.1 variants must be user-selectable (different resolution/behaviour).
+
+4–12 channels depending on receiver (T12D-class = 12ch).
+
+Telemetry: RSSI, receiver voltage, model battery voltage.
+
+Gyro sensitivity adjusted via STD or CH3/VR — must be exposed in TX UI.
+
+Failsafe configurable from TX.
+
+Protocol engine rules
+Per-model protocol/receiver/bind settings — never shared across models.
+
+Capability matrix in firmware — UI must show per protocol/receiver: channel count, telemetry, gyro, failsafe, servo rate, bind method. Prevents "bound but CH7 dead" confusion.
+
+Firmware-updateable protocol stack — add/fix protocols without new hardware.
+
+Normalised telemetry layer — both protocols feed one telemetry screen.
+
+Channel-map awareness — remap outputs per receiver.
+
+Car / boat control features (must-have)
+Channel reverse, EPA/end points, sub-trim, dual rate on every channel.
+
+Steering curve + throttle/brake curve (editable).
+
+4WS / rear-steer mix (same-phase + opposite-phase).
+
+Tank / skid-steer mix.
+
+Winch mix from keys.
+
+Cruise control (throttle hold).
+
+≥2 programmable mixes.
+
+Gyro gain / on-off / phase from TX.
+
+Servo monitor with live channel bars.
+
+UI / hardware requirements
+Home screen: model name, TX battery, RX voltage, RSSI, timer, channel bars, trims.
+
+Guided bind/protocol setup wizard — DDF-350 menus are dense; do not replicate that.
+
+Backlight + brightness + settings lock.
+
+Idle alarm + auto power-off.
+
+Low TX-battery alarm + voltage calibration.
+
+Bind/model-match protection (prevent driving wrong model after memory switch).
+
+Safety requirements
+Per-channel failsafe, throttle failsafe mandatory.
+
+Model-match protection on memory switch.
+
+Range check / bind-status screen.
+
+Low-voltage + telemetry alarm thresholds (user-set).
+
+RSSI visible on home screen — not buried in menus.
+
+Nice-to-have (defer, do not block MVP)
+Head tracking, wireless coach, wiper/servo-swing, light-control modules, extra language packs, community firmware mods, RSSI >40 m telemetry return.
+
+Reference: DDF-350 baseline facts
+Use these as the floor, not the ceiling:
+
+10 channels, 10 model memories, 2.4" colour LCD, dial wheel.
+
+USB-C firmware/data; PPM in/out; trainer/head-tracking.
+
+5–12 V DC (4×AA or 2S–3S); USB-C power does not charge batteries.
+
+Telemetry: RSSI + receiver/model battery voltage; ~40 m telemetry return.
+
+Steering/throttle curves, 4WS, tank mix, winch, cruise, 2 programmable mixes, remap, failsafe.
+
+USB-C for firmware update; PPM in/out.
+
+Architecture hints for Claude
+Layering: hal/ (MCU, RF, display, USB, PPM) → protocol/ (per-brand drivers + telemetry parsers) → model/ (model memory, mixes, curves, failsafe) → ui/ (screens, wizard) → app/.
+
+Protocol drivers must be pluggable — register via a vtable/struct with: bind(), set_channel(), read_telemetry(), set_failsafe(), capabilities().
+
+Telemetry normaliser — one struct telemetry_t { rssi, rx_voltage, model_voltage, ... } populated by each protocol driver.
+
+Model memory — versioned struct, checksummed, stored in EEPROM/flash; never share protocol fields across models.
+
+Channel map — per-model array mapping logical controls → RF channels.
+
+UI state machine — keep the bind/protocol wizard separate from the main menu; make protocol selection the first step of new-model setup.
+
+Firmware update — USB-C DFU or similar; protocol stack must be updatable independently if feasible.
+
+Constraints
+Do not ship a Dumbo-only remote with Radiolink "bolted on" — both protocols must feel native.
+
+Do not share protocol/bind settings between model memories.
+
+Do not hide RSSI or telemetry alarms in deep menus.
+
+Do not copy DDF-350's dense menu structure — the multi-protocol setup wizard is a differentiator.
+
+MVP scope excludes head tracking, light modules, and community mods.
+
+Definition of done (MVP)
+A user can:
+
+Create a new model, pick Dumbo or Radiolink (+ FHSS version), bind, and see telemetry on the home screen.
+
+Configure throttle failsafe and verify it in a range-check screen.
+
+Set up 4WS and a winch mix, and see the result on the servo monitor.
+
+Store 10 models with independent protocol/receiver/mix settings.
+
+Update firmware over USB-C without hardware changes.

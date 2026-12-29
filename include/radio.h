@@ -27,6 +27,11 @@ class Radio {
   void setRadiolink(bool on);
   bool radiolink() const { return radiolink_; }
 
+  // Listen until the next send().
+  void startRx();
+  // Copy out a pending packet; returns its length or 0.
+  size_t readRx(uint8_t *buf, size_t max);
+
   // Raw radio state / FIFO level.
   uint8_t marcState();
   uint8_t txBytes();

@@ -20,7 +20,11 @@ class Protocol {
   void init(uint32_t seed);
 
   // Encode current channels + failsafe into a 34-byte packet.
-  void buildPacket(uint8_t out[kPacketSize]);
+  void buildPacket(uint8_t out[kPacketSize], bool telemetry = false);
+
+  // Sent as channels 9..16: what the receiver does on signal loss.
+  uint16_t failsafe[8] = {kChMid, kChMid, kChMid, kChMid,
+                          kChMid, kChMid, kChMid, kChMid};
 
   // Channel (0..255) to tune to for the next frame. Advances PRNG.
   uint8_t nextChannel();
@@ -41,9 +45,6 @@ class Protocol {
   uint32_t pseudo_      = 0;
   uint32_t rnd1_        = 0;
   uint32_t rnd2_        = 0;
-
-  static constexpr uint16_t kFailsafe[8] = {
-      kChMid, kChMid, kChMid, kChMid, kChMid, kChMid, kChMid, kChMid};
 
   void shuffle(uint32_t seed);
   void buildHopTable();

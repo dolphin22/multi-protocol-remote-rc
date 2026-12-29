@@ -83,10 +83,30 @@ void Radio::setRadiolink(bool on) {
 
 void Radio::send(const uint8_t *p, size_t len, uint8_t channel) {
   strobe(kSidle);
+  digitalWrite(pins::kRe, LOW);
+  digitalWrite(pins::kTe, HIGH);
   writeReg(0x0A, channel);
   strobe(kSftx);
   writeFifo(p, len);
   strobe(kStx);
+}
+
+void Radio::startRx() {
+  strobe(kSidle);
+  strobe(0x3A);  // SFRX
+  digitalWrite(pins::kTe, LOW);
+  digitalWrite(pins::kRe, HIGH);
+  strobe(0x34);  // SRX
+}
+
+size_t Radio::readRx(uint8_t *buf, size_t max) {
+  uint8_t n = readReg(0x3B) & 0x7F;  // RXBYTES
+  if (n == 0 || n > max) return 0;
+  csLow();
+  SPI.transfer(kFifo | kRead);
+  for (uint8_t i = 0; i < n; i++) buf[i] = SPI.transfer(0);
+  csHigh();
+  return n;
 }
 
 void Radio::setFreq(int f) {

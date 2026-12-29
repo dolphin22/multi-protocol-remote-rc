@@ -8,6 +8,7 @@ class Protocol;
 class Radio;
 class Inputs;
 class ArmState;
+class Models;
 
 // Shared runtime state owned by main and passed into command handlers.
 struct Runtime {
@@ -15,6 +16,8 @@ struct Runtime {
   Radio    *radio  = nullptr;
   Inputs   *inputs = nullptr;
   ArmState *arm    = nullptr;
+  Models   *models = nullptr;
+  uint32_t  board_id = 0;
 
   bool     use_pots    = false;
   bool     sweeping    = false;
@@ -34,6 +37,9 @@ void readSerial(Runtime &rt);
 
 // Advance frequency sweep if active. Call once per loop.
 void sweepStep(Runtime &rt);
+
+// Load the active model slot into radio and protocol, then re-arm.
+void applyModel(Runtime &rt);
 
 // Helpers used by both command table and loop.
 void stopOutputs(Runtime &rt);

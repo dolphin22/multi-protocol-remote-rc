@@ -18,7 +18,6 @@ class Inputs {
  public:
   Axis st  {0, 100, 1500, 2900, false, 0, 0.0f};
   Axis th  {1, 100, 1500, 2900, false, 0, 0.0f};
-  Axis aux {3, 100, 1500, 2900, false, 0, 0.0f};
 
   // Read a single axis into channel units (kChMin..kChMax).
   static uint16_t readAxis(const Axis &a);

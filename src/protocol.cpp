@@ -49,7 +49,7 @@ void Protocol::encodeChannels(uint8_t *p, size_t *idx) {
   uint32_t bits = 0;
   int n = 0;
   for (int i = 0; i < 16; i++) {
-    uint32_t v = (i < 8) ? channels[i] : kFailsafe[i - 8];
+    uint32_t v = (i < 8) ? channels[i] : failsafe[i - 8];
     bits |= v << n;
     n += 11;
     while (n >= 8) {
@@ -70,9 +70,9 @@ void Protocol::appendChecksum(uint8_t *p) {
   p[33] = sum;
 }
 
-void Protocol::buildPacket(uint8_t *p) {
+void Protocol::buildPacket(uint8_t *p, bool telemetry) {
   p[0] = 33;      // length
-  p[1] = 0x01;    // no telemetry request
+  p[1] = telemetry ? 0x03 : 0x01;  // 0x02 = telemetry request
   std::memcpy(&p[2], tx_id_, 4);
 
   size_t idx = 6;

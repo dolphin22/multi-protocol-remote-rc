@@ -9,6 +9,7 @@
 #include "arm.h"
 #include "config.h"
 #include "inputs.h"
+#include "model.h"
 #include "protocol.h"
 #include "radio.h"
 
@@ -26,6 +27,13 @@ void stopOutputs(Runtime &rt) {
 
 void setFreq(Runtime &rt, int f) {
   rt.radio->setFreq(f);
+}
+
+void applyModel(Runtime &rt) {
+  stopOutputs(rt);
+  rt.radio->setRadiolink(rt.models->current().radiolink);
+  rt.proto->init(Models::idFor(rt.board_id, rt.models->active()));
+  rt.arm->start();  // throttle must be neutral again
 }
 
 // ---- command table ----
@@ -84,10 +92,17 @@ void cmdProtocol(Runtime &rt, const char *arg, bool, long) {
     Serial.println("protocol <dumbo|radiolink>");
     return;
   }
-  stopOutputs(rt);
-  rt.arm->disarm();  // never carry throttle across a protocol switch
-  rt.radio->setRadiolink(strcmp(arg, "radiolink") == 0);
-  Serial.printf("protocol=%s, type 'arm'\n", arg);
+  rt.models->current().radiolink = strcmp(arg, "radiolink") == 0;
+  rt.models->touch();
+  rt.models->save();
+  applyModel(rt);
+}
+
+void cmdModel(Runtime &rt, const char *, bool has_num, long num) {
+  if (!has_num || num < 1 || num > Models::kCount) { Serial.println("model <1..3>"); return; }
+  rt.models->select(int(num) - 1);
+  rt.models->save();
+  applyModel(rt);
 }
 
 void cmdArm(Runtime &rt, const char *, bool, long) {
@@ -158,6 +173,7 @@ void cmdHelp(Runtime &, const char *, bool, long);
 
 const Cmd kCmds[] = {
     {"protocol",  cmdProtocol,  "protocol <dumbo|radiolink>"},
+    {"model",     cmdModel,     "model <1..3>"},
     {"arm",       cmdArm,       "start arming sequence"},
     {"disarm",    cmdDisarm,    "disarm immediately"},
     {"x",         cmdX,         "stop outputs"},

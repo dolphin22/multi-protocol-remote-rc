@@ -259,3 +259,23 @@ GPL-3.0-or-later. Portions derived from
 - Protocol reverse-engineering: Pascal Langer and the MPM contributors
 - CC2500 register set: Texas Instruments datasheet
 - ESP32-C3 Arduino core: Espressif
+## OLED, encoder and buttons
+
+All optional; the TX works without them.
+
+| Signal | Connect to |
+|---|---|
+| I2C SDA / SCL | GPIO9 / GPIO21 |
+| SSD1306 128x64 | I2C `0x3C` |
+| PCF8574 | I2C `0x20` (A0-A2 to GND) |
+| Encoder A, B, switch | PCF8574 P0, P1, P2 to GND |
+| Bind, Back buttons | P3, P4 to GND |
+| Aux1, Aux2 switches | P5, P6 to GND |
+| TX battery (2S max) | GPIO3 via 100k (top) / 27k (bottom) |
+
+Power both I2C boards from 3V3. The aux pot on GPIO3 is gone.
+
+- Home: turn = trim, press = steering/throttle trim, Back = menu, Bind = bind screen.
+- Menu: turn = move, press = choose. Throttle is held neutral.
+- Serial: `model <1..3>`, `protocol <dumbo|radiolink>` (saved to the active slot).
+- Each slot has its own TX ID. Slot 1 keeps the original ID; bind receivers for slots 2 and 3.
